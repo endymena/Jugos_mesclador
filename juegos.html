@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Coctelería de Jugos Naturales</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7fdee; /* Fondo muy claro y fresco */
+        }
+        .juice-card {
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .fruit-button {
+            transition: all 0.15s ease-in-out;
+        }
+        .fruit-button.selected {
+            background-color: #10b981; /* Verde esmeralda */
+            color: white;
+            transform: scale(1.05);
+            box-shadow: 0 4px 6px -1px rgba(16, 185, 129, 0.5), 0 2px 4px -2px rgba(16, 185, 129, 0.5);
+        }
+        .fruit-button:not(.selected):hover {
+            background-color: #f0fdf4;
+        }
+    </style>
+</head>
+<body class="p-4 sm:p-8">
+
+    <div id="app" class="max-w-4xl mx-auto">
+
+        <!-- Header -->
+        <header class="text-center mb-10">
+            <h1 class="text-4xl sm:text-5xl font-extrabold text-[#3a571f] mb-2">🍹 Jugos de la Casa</h1>
+            <p class="text-lg text-gray-600">Selecciona tus frutas y obtén la mezcla perfecta.</p>
+        </header>
+
+        <!-- Fruit Selection Area -->
+        <div class="juice-card bg-white p-6 sm:p-8 rounded-2xl mb-8">
+            <h2 class="text-2xl font-semibold text-gray-800 mb-4 border-b pb-2">Selección de Frutas</h2>
+            <div id="fruit-selection-container" class="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-3">
+                <!-- Buttons will be injected here by JavaScript -->
+            </div>
+            <div id="fruit-error" class="text-red-500 mt-3 hidden">
+                ¡Selecciona al menos dos frutas para hacer una mezcla!
+            </div>
+        </div>
+
+        <!-- Result Card -->
+        <div class="juice-card bg-white p-6 sm:p-8 rounded-2xl">
+            <h2 class="text-2xl font-semibold text-gray-800 mb-4 border-b pb-2">Resultado de la Mezcla</h2>
+
+            <div id="selected-fruits-display" class="mb-4 text-center p-3 rounded-xl bg-green-50/70 border border-green-200">
+                <p class="text-gray-600 italic">Selecciona tus ingredientes arriba para ver la mezcla.</p>
+            </div>
+
+            <div id="result-container">
+                <p class="text-xl font-bold text-gray-800 mb-3">Estilo de Jugo:</p>
+                <div id="juice-style" class="p-3 bg-yellow-100 text-yellow-800 rounded-lg text-center font-medium mb-4">
+                    Esperando ingredientes...
+                </div>
+
+                <p class="text-xl font-bold text-gray-800 mb-3 mt-6">Sugerencia del Barista:</p>
+                <div id="barista-suggestion" class="p-4 bg-lime-50 border-l-4 border-lime-600 rounded-lg text-gray-700">
+                    Selecciona al menos dos frutas para que pueda sugerirte una receta.
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // Definición de las frutas y sus propiedades para la mezcla
+        const FRUITS = [
+            { name: "Limón", emoji: "🍋", type: "Ácido", texture: "Líquido", flavor: "Fuerte" },
+            { name: "Guineo", emoji: "🍌", type: "Dulce", texture: "Cremoso", flavor: "Medio" },
+            { name: "Papaya", emoji: "🥭", type: "Dulce", texture: "Suave", flavor: "Medio" },
+            { name: "Piña", emoji: "🍍", type: "Ácido", texture: "Acuoso", flavor: "Fuerte" },
+            { name: "Fresa", emoji: "🍓", type: "Semi-Ácido", texture: "Acuoso", flavor: "Medio" },
+            { name: "Naranja", emoji: "🍊", type: "Ácido", texture: "Líquido", flavor: "Medio" },
+            { name: "Manzana", emoji: "🍎", type: "Dulce", texture: "Firme", flavor: "Medio" },
+            { name: "Aguacate", emoji: "🥑", type: "Graso", texture: "Muy Cremoso", flavor: "Suave" },
+        ];
+
+        let selectedFruits = [];
+
+        // Referencias del DOM
+        const container = document.getElementById('fruit-selection-container');
+        const displayDiv = document.getElementById('selected-fruits-display');
+        const styleDiv = document.getElementById('juice-style');
+        const suggestionDiv = document.getElementById('barista-suggestion');
+        const errorDiv = document.getElementById('fruit-error');
+
+        // Inicializa la interfaz creando los botones de frutas
+        function initializeUI() {
+            FRUITS.forEach(fruit => {
+                const button = document.createElement('button');
+                button.textContent = `${fruit.emoji} ${fruit.name}`;
+                button.className = 'fruit-button bg-gray-100 text-gray-700 p-3 rounded-lg font-medium border border-gray-300 shadow-sm transition duration-150 ease-in-out hover:shadow-md';
+                button.onclick = () => toggleFruitSelection(fruit.name);
+                button.setAttribute('data-name', fruit.name);
+                container.appendChild(button);
+            });
+
+            // Llama a la lógica inicial
+            updateResults();
+        }
+
+        // Alterna la selección de una fruta
+        function toggleFruitSelection(fruitName) {
+            const index = selectedFruits.indexOf(fruitName);
+            const button = document.querySelector(`[data-name="${fruitName}"]`);
+
+            if (index === -1) {
+                // Seleccionar
+                selectedFruits.push(fruitName);
+                button.classList.add('selected');
+                button.classList.remove('bg-gray-100', 'text-gray-700');
+            } else {
+                // Deseleccionar
+                selectedFruits.splice(index, 1);
+                button.classList.remove('selected');
+                button.classList.add('bg-gray-100', 'text-gray-700');
+            }
+            updateResults();
+        }
+
+        // Lógica principal de mezcla y actualización de la UI
+        function updateResults() {
+            errorDiv.classList.add('hidden'); // Ocultar error por defecto
+
+            if (selectedFruits.length < 2) {
+                displayDiv.innerHTML = '<p class="text-gray-600 italic">Selecciona al menos dos frutas para ver la mezcla.</p>';
+                styleDiv.textContent = "Esperando ingredientes...";
+                styleDiv.className = 'p-3 bg-yellow-100 text-yellow-800 rounded-lg text-center font-medium mb-4';
+                suggestionDiv.innerHTML = 'Selecciona al menos dos frutas para que pueda sugerirte una receta.';
+                if (selectedFruits.length === 1) {
+                    errorDiv.classList.remove('hidden');
+                }
+                return;
+            }
+
+            // 1. Mostrar frutas seleccionadas
+            const selectedEmojis = selectedFruits.map(name => FRUITS.find(f => f.name === name).emoji).join(' ');
+            const selectedNames = selectedFruits.join(', ');
+            displayDiv.innerHTML = `<p class="font-semibold text-lg text-gray-800">Has seleccionado: ${selectedNames}</p><p class="text-3xl mt-2">${selectedEmojis}</p>`;
+
+            // 2. Analizar propiedades de la mezcla
+            const properties = selectedFruits.map(name => FRUITS.find(f => f.name === name));
+            let acidCount = properties.filter(p => p.type.includes('Ácido') || p.type.includes('Semi-Ácido')).length;
+            let sweetCount = properties.filter(p => p.type.includes('Dulce')).length;
+            let creamyCount = properties.filter(p => p.texture.includes('Cremoso')).length;
+
+            // 3. Determinar el estilo del jugo
+            let style = "";
+            let styleClass = "";
+            let suggestionText = "";
+
+            if (creamyCount >= 1 && acidCount === 0) {
+                style = "Batido (Smoothie) Cremoso y Denso";
+                styleClass = 'bg-orange-100 text-orange-800';
+                suggestionText = "Añade un poco de hielo y un chorrito de agua o leche vegetal para aligerar. ¡Perfecto como reemplazo de comida!";
+            } else if (acidCount >= 2 && creamyCount === 0) {
+                style = "Jugo Cítrico y Refrescante";
+                styleClass = 'bg-blue-100 text-blue-800';
+                suggestionText = "Utiliza el doble de agua que de fruta para un jugo ligero y que te hidrate. Considera un poco de miel si es demasiado ácido.";
+            } else if (sweetCount >= 2 && acidCount === 1 && creamyCount <= 1) {
+                style = "Jugo Equilibrado y Clásico";
+                styleClass = 'bg-green-100 text-green-800';
+                suggestionText = "¡Es una combinación perfecta! Puedes tomarlo solo o con un toque de jengibre para un *kick* extra.";
+            } else if (properties.length >= 3) {
+                style = "Mezcla Compleja y Nutritiva";
+                styleClass = 'bg-purple-100 text-purple-800';
+                suggestionText = "Dado el número de ingredientes, licúa lentamente. Prioriza los sabores más fuertes (como el limón o piña) para que no se pierdan.";
+            } else {
+                 style = "Jugo Básico";
+                styleClass = 'bg-gray-100 text-gray-800';
+                suggestionText = "Es una mezcla sencilla. Si quieres mejorarla, busca un ingrediente con textura (como guineo o aguacate) o uno ácido (como limón) para equilibrar.";
+            }
+
+            // 4. Actualizar la interfaz con el resultado
+            styleDiv.textContent = style;
+            styleDiv.className = `p-3 ${styleClass} rounded-lg text-center font-bold mb-4`;
+            suggestionDiv.innerHTML = `**Recomendación:** ${suggestionText}`;
+            suggestionDiv.className = 'p-4 bg-lime-50 border-l-4 border-lime-600 rounded-lg text-gray-700';
+
+            // Lógica específica para el aguacate, que es muy graso
+            if (selectedFruits.includes('Aguacate')) {
+                suggestionDiv.innerHTML += '<br><br>⚠️ **Aviso de Aguacate:** Para jugos, el aguacate es ideal si se mezcla con un cítrico fuerte (como limón o naranja) para balancear la grasa. ¡El resultado será muy cremoso!';
+            }
+
+        }
+
+        // Inicia la aplicación al cargar la página
+        window.onload = initializeUI;
+    </script>
+</body>
+</html>
